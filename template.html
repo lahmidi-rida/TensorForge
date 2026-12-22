@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Learning a circular boundary · TensorForge</title>
+<style>
+:root{--paper:#f8f7f2;--ink:#1d2229;--muted:#5d6369;--line:#cecec6;--blue:#184f9f;--rust:#c74116;--mono:Consolas,"Courier New",monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 Arial,sans-serif}
+main{width:min(1190px,91%);margin:auto;padding-bottom:36px}
+header,.brand,.meta,.row,.legend,.controls,.bar,.key{display:flex;align-items:center}
+header,.row,.bar{justify-content:space-between}
+header{height:78px;border-bottom:1.5px solid var(--ink)}
+.brand{font-size:23px;font-weight:700;letter-spacing:-1.15px;gap:10px}
+.meta,.label,.tiny{font:12px/1.4 var(--mono);letter-spacing:.035em}
+.meta{gap:16px;color:var(--muted)}
+.meta span+span{border-left:1px solid var(--line);padding-left:16px}
+.layout{display:grid;grid-template-columns:1.17fr 1fr;gap:6%;margin:42px 0 32px}
+section,figure{min-width:0;margin:0}
+.label{text-transform:uppercase;letter-spacing:.12em;font-weight:bold;color:var(--rust);display:flex;align-items:center;gap:10px}
+.label:before{content:"";width:23px;height:2px;background:currentColor}
+h1,h2,p{margin:0}
+h1{font:normal clamp(52px,5.7vw,80px)/.99 Georgia,"Times New Roman",serif;letter-spacing:-.055em;margin:17px 0 16px}
+h1 i{font-weight:normal}
+.lead{color:var(--muted);font-size:16px;max-width:480px;line-height:1.55}
+.stats{display:grid;grid-template-columns:1fr 1.15fr 1.15fr;border-block:1px solid var(--line);padding:17px 0;margin:26px 0 24px}
+.stats div+div{padding-left:18px;border-left:1px solid var(--line)}
+.stats span,.sub{font-size:13px;color:var(--muted)}
+strong{font:normal clamp(25px,2.6vw,36px)/1.2 var(--mono);letter-spacing:-.065em;display:block;margin-top:3px}
+strong small{font-size:.48em;color:var(--muted);letter-spacing:-.04em}
+h2{font-size:18px;letter-spacing:-.5px}
+.legend{gap:16px;flex-wrap:wrap;font-size:13px}
+.key{gap:6px}
+.key:before{content:"";width:19px;border-top:2.5px solid var(--blue)}
+.held:before{border-color:var(--rust)}
+canvas{display:block;width:100%;touch-action:pan-y}
+#curve{height:206px;cursor:crosshair;margin:6px 0}
+.controls{gap:14px;margin:12px 0}
+button{font:inherit;cursor:pointer;color:inherit;background:none;border:0}
+#play{font-size:14px;font-weight:bold;background:var(--ink);color:white;border-radius:5px;min-width:101px;padding:11px 12px}
+#play:hover{background:var(--blue)}
+#play:before{content:"▶";font-size:11px;margin-right:8px}
+#play.playing:before{content:"Ⅱ"}
+#slider{flex:1;min-width:0;accent-color:var(--ink);cursor:pointer;height:26px;margin:0}
+:focus-visible{outline:3px solid #638ddd;outline-offset:4px}
+#test{color:var(--muted);font:13px/1.55 var(--mono)}
+#test b{color:var(--ink)}
+figure{align-self:center}
+figure .row{margin-bottom:14px}
+.tiny{color:var(--muted)}
+#map{aspect-ratio:1;cursor:crosshair;border-radius:3px}
+.scale{height:8px;margin:15px 0 5px;background:linear-gradient(90deg,#102c59,#397ab0,#fff6d8,#fa833c,#bc3014)}
+.bar{font:12px var(--mono);color:var(--muted)}
+.bar span:first-child{color:var(--blue)}
+.bar span:last-child{color:var(--rust)}
+figcaption .legend{margin:19px 0 13px}
+.learned:before{border-color:#151b25}
+.true:before{border-top:2px dashed #444}
+#point{border-top:1px solid var(--line);padding-top:12px;color:var(--muted);font:13px/1.5 var(--mono);min-height:36px}
+details{border-block:1px solid var(--line)}
+summary{cursor:pointer;font-weight:bold;padding:17px 0;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary:after{content:"+";float:right;font:20px var(--mono)}
+details[open] summary:after{content:"−"}
+.notes{display:grid;grid-template-columns:1fr 1fr;gap:6%;padding:0 0 22px;color:var(--muted);line-height:1.65}
+@media(max-width:940px){.layout{gap:4%}.stats div+div{padding-left:10px}.legend{gap:10px;font-size:12px}.meta{font-size:11px}}
+@media(max-width:790px){main{width:min(90%,560px)}header{height:64px}.layout{display:flex;flex-direction:column;margin:28px 0;gap:32px}figure{width:100%}.meta span:first-child{display:none}.meta span+span{border:0;padding:0}h1{font-size:clamp(40px,11.8vw,65px)}.lead{font-size:15px}.stats{margin:21px 0;padding:13px 0}.stats span{font-size:12px}strong{font-size:clamp(21px,6vw,30px)}.notes{display:block}.notes p+p{margin-top:12px}.row{flex-wrap:wrap;gap:7px}#curve{height:195px}.brand{font-size:20px}#test{font-size:12px}}
+@media(max-width:370px){.tiny,.meta{font-size:10px}.stats div+div{padding-left:5px}.stats span{font-size:11px}.brand{gap:4px}.legend{font-size:11px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="brand"><svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true" fill="none" stroke="#d94b1c" stroke-width="3.2" stroke-linejoin="round"><path d="M2 11 18 3 34 11 18 19Z" fill="#d94b1c"/><path d="M2 18 18 26 34 18M2 25 18 33 34 25"/></svg>TensorForge</div>
+<div class="meta"><span>C++17 / CPU</span><span>Recorded training run</span></div>
+</header>
+<div class="layout">
+<section>
+<div class="label">Binary classification</div>
+<h1>Learning a<br><i>circular boundary</i></h1>
+<p class="lead">Can a network with 16 hidden units learn which points fall inside a circle? Follow 400 Adam updates on 512 synthetic points.</p>
+<div class="stats">
+<div><span>Epoch</span><strong><span id="epoch" style="font:inherit;color:inherit"></span><small> / 400</small></strong></div>
+<div><span>Training MSE</span><strong id="loss"></strong></div>
+<div><span>Test correct</span><strong id="acc"></strong></div>
+</div>
+<div class="row"><h2>Loss by epoch</h2><div class="legend"><span class="key">Training</span><span class="key held">Held-out</span></div></div>
+<canvas id="curve" role="img" aria-label="Training and held-out mean squared error on a logarithmic scale"></canvas>
+<div class="controls"><button id="play">Replay</button><input type="range" min="0" max="40" value="40" id="slider" aria-label="Epoch checkpoint"><span class="tiny">400</span></div>
+<p id="test"></p>
+</section>
+<figure>
+<div class="row"><h2>Decision surface</h2><span class="tiny">Final model · epoch 400</span></div>
+<canvas id="map" tabindex="0" aria-label="Final model scores. Tap or use arrow keys to inspect coordinates. Escape clears the marker."></canvas>
+<figcaption>
+<div class="scale"></div><div class="bar"><span>−1 Outside</span><span>0</span><span>+1 Inside</span></div>
+<div class="legend"><span class="key learned">Model boundary</span><span class="key true">True circle</span></div>
+<p id="point" aria-live="polite">Tap a point or use arrow keys to inspect its score.</p>
+</figcaption></figure>
+</div>
+<details><summary>How the network trains</summary><div class="notes">
+<p>Two coordinates feed 16 tanh units and one tanh output. A point gets the label +1 when x² + y² &lt; 0.52 and −1 otherwise. The model minimizes mean squared error. Reverse-mode differentiation computes gradients for 65 weights and biases, which Adam updates after each full batch.</p>
+<p>Replay shows every tenth epoch. The 256 held-out points measure generalization. The map stays at epoch 400 because only the final 64 × 64 grid was recorded. Colors interpolate between scores. The solid curve follows the zero crossing, and inspection reads the nearest recorded grid value.</p>
+</div></details>
+</main>
+<script>
+const rows=/*CURVE*/,grid=/*GRID*/,el=id=>document.getElementById(id)
+const slider=el('slider'),curve=el('curve'),map=el('map'),play=el('play')
+const clamp=(n,hi)=>Math.max(0,Math.min(hi,n))
+function context(canvas){
+  const {width:w,height:h}=canvas.getBoundingClientRect()
+  const ratio=Math.max(2,window.devicePixelRatio||1)
+  canvas.width=Math.round(w*ratio)
+  canvas.height=Math.round(h*ratio)
+  const c=canvas.getContext('2d')
+  c.scale(canvas.width/w,canvas.height/h)
+  c.font='12px Consolas,monospace'
+  return {c,w,h}
+}
+function line(c,x,y,x2,y2){
+  c.beginPath();c.moveTo(x,y);c.lineTo(x2,y2);c.stroke()
+}
+function draw(){
+  const end=+slider.value,r=rows[end]
+  el('epoch').textContent=r.epoch
+  slider.setAttribute('aria-valuetext','Epoch '+r.epoch)
+  el('loss').textContent=(+r.train_mse).toFixed(4)
+  el('acc').innerHTML=r.test_correct+'<small> / 256</small>'
+  el('test').innerHTML='Held-out MSE <b>'+(+r.test_mse).toFixed(4)+'</b> · Accuracy <b>'+(100*r.test_correct/256).toFixed(2)+'%</b>'
+  const {c,w,h}=context(curve)
+  const X=i=>40+i*(w-57)/40,Y=v=>28+Math.log10(1.15/v)*(h-57)/Math.log10(1.15/.035)
+  c.fillStyle='#626871';c.fillText('MSE · log scale',0,14)
+  c.strokeStyle='#d9dad2';c.lineWidth=1
+  for(const n of [1,.5,.2,.1,.05]){
+    c.textAlign='right';c.fillText(n,32,Y(n)+4)
+    line(c,40,Y(n),w-17,Y(n))
+  }
+  c.textAlign='center'
+  for(let i=0;i<=40;i+=10)c.fillText(i*10,X(i),h-6)
+  c.strokeStyle='#777d82';c.setLineDash([3,4]);line(c,X(end),24,X(end),h-24);c.setLineDash([])
+  c.lineJoin='round'
+  for(const [key,color] of [['train_mse','#184f9f'],['test_mse','#c74116']]){
+    function path(to){
+      c.beginPath()
+      for(let i=0;i<=to;i++)c.lineTo(X(i),Y(rows[i][key]))
+    }
+    c.strokeStyle=color;c.lineWidth=2.5
+    path(40);c.globalAlpha=.14;c.stroke();c.globalAlpha=1
+    path(end);c.stroke()
+    c.fillStyle=color;c.beginPath();c.arc(X(end),Y(r[key]),4.6,0,2*Math.PI);c.fill()
+    c.strokeStyle='#f8f7f2';c.lineWidth=1.5;c.stroke()
+  }
+}
+let timer=null
+function stop(){clearInterval(timer);timer=null;play.className='';play.textContent='Replay'}
+play.onclick=()=>{
+  if(timer)return stop()
+  slider.value=0;draw();play.textContent='Pause';play.className='playing'
+  timer=setInterval(()=>{slider.value=+slider.value+1;draw();if(+slider.value===40)stop()},135)
+}
+slider.oninput=()=>{stop();draw()}
+function seek(e){
+  const b=curve.getBoundingClientRect()
+  stop();slider.value=clamp(Math.round((e.clientX-b.left-40)*40/(b.width-57)),40);draw()
+}
+curve.onclick=seek
+curve.onpointermove=e=>{if(e.buttons===1)seek(e)}
+
+// Interpolate scalar scores before applying color. Store contours once per size.
+const palette=[[16,44,89],[57,122,176],[255,246,216],[250,131,60],[188,48,20]]
+const mix=(a,b,t)=>a+(b-a)*t
+function sample(x,y){
+  const i=Math.min(62,Math.floor(x)),j=Math.min(62,Math.floor(y)),n=j*64+i
+  return mix(mix(grid[n],grid[n+1],x-i),mix(grid[n+64],grid[n+65],x-i),y-j)
+}
+const base=document.createElement('canvas')
+let spot=null
+function renderMap(){
+  context(map)
+  const w=base.width=base.height=map.width
+  const c=base.getContext('2d'),pixels=c.createImageData(w,w)
+  for(let y=0;y<w;y++)for(let x=0;x<w;x++){
+    const score=sample(x*63/(w-1),(w-1-y)*63/(w-1))
+    const u=clamp((score+1)*2,4),k=Math.min(3,Math.floor(u)),p=4*(y*w+x)
+    for(let j=0;j<3;j++)pixels.data[p+j]=mix(palette[k][j],palette[k+1][j],u-k)
+    pixels.data[p+3]=255
+  }
+  c.putImageData(pixels,0,0)
+  c.scale(w,w)
+  c.strokeStyle='#fff3';c.lineWidth=.001
+  for(let i=1;i<8;i++){line(c,i/8,0,i/8,1);line(c,0,i/8,1,i/8)}
+  // Intersect each grid cell with the score level using linear edge interpolation.
+  function contour(level){
+    c.beginPath()
+    for(let j=0;j<63;j++)for(let i=0;i<63;i++){
+      const n=64*j+i,v=[grid[n],grid[n+1],grid[n+65],grid[n+64]]
+      const x=[0,1,1,0],y=[0,0,1,1]
+      let start=true
+      for(let a=0;a<4;a++){
+        const b=(a+1)%4
+        if((v[a]>level)===(v[b]>level))continue
+        const t=(level-v[a])/(v[b]-v[a])
+        const px=(i+mix(x[a],x[b],t))/63,py=1-(j+mix(y[a],y[b],t))/63
+        if(start)c.moveTo(px,py);else c.lineTo(px,py)
+        start=!start
+      }
+    }
+    c.stroke()
+  }
+  c.strokeStyle='#ffffff52';c.lineWidth=.0016
+  for(const v of [-.99,-.95,-.85,-.65,-.4,.4,.65,.85,.95,.99])contour(v)
+  c.lineCap='round';c.lineWidth=.005;c.strokeStyle='#121c2b';contour(0)
+  c.beginPath();c.arc(.5,.5,Math.sqrt(.52)/2,0,2*Math.PI)
+  c.setLineDash([.012,.011]);c.lineWidth=.007;c.strokeStyle='#fffdf2';c.stroke()
+  c.lineWidth=.0035;c.strokeStyle='#242731';c.stroke()
+  paint()
+}
+function paint(){
+  const c=map.getContext('2d'),w=map.width
+  c.setTransform(1,0,0,1,0,0);c.drawImage(base,0,0)
+  if(!spot)return
+  const x=spot[0]*w/63,y=(63-spot[1])*w/63
+  c.strokeStyle='#ffffff99';c.lineWidth=w/650
+  line(c,x,0,x,w);line(c,0,y,w,y)
+  c.beginPath();c.arc(x,y,w*.013,0,2*Math.PI)
+  c.fillStyle='#172030';c.fill();c.strokeStyle='white';c.lineWidth=.005*w;c.stroke()
+}
+function inspect(x,y){
+  spot=[clamp(x,63),clamp(y,63)]
+  const score=grid[spot[1]*64+spot[0]]
+  el('point').textContent='('+spot.map(i=>(i/31.5-1).toFixed(2)).join(', ')+') · output '+score.toFixed(4)+' · '+(score>0?'Inside':'Outside')
+  paint()
+}
+map.onclick=e=>{
+  const b=map.getBoundingClientRect()
+  inspect(Math.round(63*(e.clientX-b.left)/b.width),63-Math.round(63*(e.clientY-b.top)/b.height))
+}
+map.onkeydown=e=>{
+  const delta={ArrowRight:[1,0],ArrowLeft:[-1,0],ArrowUp:[0,1],ArrowDown:[0,-1]}[e.key]
+  if(delta){e.preventDefault();const [x,y]=spot||[31,31];inspect(x+delta[0],y+delta[1])}
+  if(e.key==='Escape'){spot=null;paint();el('point').textContent='Tap a point or use arrow keys to inspect its score.'}
+}
+function redraw(){draw();renderMap()}
+window.addEventListener('resize',redraw)
+redraw()
+</script>
+</body>
+</html>
